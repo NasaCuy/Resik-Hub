@@ -1052,12 +1052,516 @@ function updateTransactionTable() {
 
 /*
 =============================================================
+UPDATE CHART — REKAP SETORAN MINGGUAN BULAN BERJALAN
+=============================================================
+*/
+
+/*
+ * Pembagian minggu:
+ *
+ * Minggu 1 = tanggal 1–7
+ * Minggu 2 = tanggal 8–14
+ * Minggu 3 = tanggal 15–21
+ * Minggu 4 = tanggal 22–28
+ * Minggu 5 = tanggal 29–akhir bulan
+ *
+ * Contoh:
+ * Agustus 2026
+ * Minggu 1 = 1–7 Agustus
+ * Minggu 2 = 8–14 Agustus
+ * Minggu 3 = 15–21 Agustus
+ * Minggu 4 = 22–28 Agustus
+ * Minggu 5 = 29–31 Agustus
+ *
+ * CSS/TAMPILAN TIDAK DIUBAH.
+ */
+
+
+/*
+=============================================================
+GET WEEK OF MONTH
+=============================================================
+*/
+
+function getWeekOfMonth(date) {
+
+    if (!date) {
+        return 0;
+    }
+
+    const day =
+        date.getDate();
+
+    if (day >= 1 && day <= 7) {
+        return 1;
+    }
+
+    if (day >= 8 && day <= 14) {
+        return 2;
+    }
+
+    if (day >= 15 && day <= 21) {
+        return 3;
+    }
+
+    if (day >= 22 && day <= 28) {
+        return 4;
+    }
+
+    return 5;
+
+}
+
+
+/*
+=============================================================
+GET CURRENT MONTH WEEK DATA
+=============================================================
+*/
+
+function getCurrentMonthWeeklyData() {
+
+    const now =
+        new Date();
+
+    const currentYear =
+        now.getFullYear();
+
+    const currentMonth =
+        now.getMonth();
+
+
+    /*
+    ---------------------------------------------------------
+    Tentukan jumlah minggu pada bulan berjalan.
+    ---------------------------------------------------------
+    */
+
+    const lastDayOfMonth =
+        new Date(
+            currentYear,
+            currentMonth + 1,
+            0
+        ).getDate();
+
+
+    const weekCount =
+        lastDayOfMonth >= 29
+            ? 5
+            : 4;
+
+
+    /*
+    ---------------------------------------------------------
+    Buat struktur Minggu 1–5.
+    ---------------------------------------------------------
+    */
+
+    const weeks =
+        Array.from(
+            {
+                length: weekCount
+            },
+            (
+                _,
+                index
+            ) => {
+
+                const week =
+                    index + 1;
+
+                let startDay;
+                let endDay;
+
+
+                if (week === 1) {
+
+                    startDay = 1;
+                    endDay = 7;
+
+                } else if (week === 2) {
+
+                    startDay = 8;
+                    endDay = 14;
+
+                } else if (week === 3) {
+
+                    startDay = 15;
+                    endDay = 21;
+
+                } else if (week === 4) {
+
+                    startDay = 22;
+                    endDay =
+                        Math.min(
+                            28,
+                            lastDayOfMonth
+                        );
+
+                } else {
+
+                    startDay = 29;
+                    endDay =
+                        lastDayOfMonth;
+
+                }
+
+
+                return {
+
+                    week,
+
+                    startDay,
+
+                    endDay,
+
+                    total: 0,
+
+                    transactionCount: 0,
+
+                    userCount:
+                        new Set()
+
+                };
+
+            }
+        );
+
+
+    /*
+    ---------------------------------------------------------
+    Masukkan transaksi ke minggu yang sesuai.
+    HANYA bulan berjalan yang dihitung.
+    ---------------------------------------------------------
+    */
+
+    allTransactions.forEach(
+        transaction => {
+
+            const timestamp =
+                getTimestampMillis(
+                    transaction.createdAt
+                );
+
+
+            if (!timestamp) {
+                return;
+            }
+
+
+            const date =
+                new Date(
+                    timestamp
+                );
+
+
+            /*
+            Jangan masukkan transaksi
+            dari bulan/tahun lain.
+            */
+
+            if (
+                date.getFullYear() !==
+                    currentYear ||
+
+                date.getMonth() !==
+                    currentMonth
+            ) {
+
+                return;
+
+            }
+
+
+            const weekNumber =
+                getWeekOfMonth(
+                    date
+                );
+
+
+            const week =
+                weeks.find(
+                    item =>
+                        item.week ===
+                        weekNumber
+                );
+
+
+            if (!week) {
+                return;
+            }
+
+
+            /*
+            Total berat setoran.
+            */
+
+            week.total +=
+                getTransactionWeight(
+                    transaction
+                );
+
+
+            week.transactionCount++;
+
+
+            /*
+            Warga unik pada minggu tersebut.
+            */
+
+            const uid =
+                transaction.uid ||
+                transaction.userId ||
+                transaction.citizenId ||
+                transaction.name ||
+                transaction.citizen ||
+                transaction.userName ||
+                transaction.warga;
+
+
+            if (uid) {
+
+                week.userCount.add(
+                    String(uid)
+                );
+
+            }
+
+        }
+    );
+
+
+    return weeks;
+
+}
+
+
+/*
+=============================================================
+FORMAT WEEK LABEL
+=============================================================
+*/
+
+function formatWeekLabel(
+    week
+) {
+
+    if (!week) {
+        return "";
+    }
+
+
+    return (
+        `Minggu ${week.week} ` +
+        `(${week.startDay}–${week.endDay})`
+    );
+
+}
+
+
+/*
+=============================================================
+UPDATE WEEKLY INSIGHT
+=============================================================
+*/
+
+function updateWeeklyInsight(
+    weeks
+) {
+
+    const wasteGrowth =
+        getElement(
+            "wasteGrowth"
+        );
+
+
+    if (!wasteGrowth) {
+        return;
+    }
+
+
+    if (
+        !weeks ||
+        weeks.length === 0
+    ) {
+
+        wasteGrowth.textContent =
+            "Belum ada data";
+
+        return;
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    Cari minggu terakhir yang memiliki setoran.
+    ---------------------------------------------------------
+    */
+
+    const weeksWithData =
+        weeks.filter(
+            week =>
+                week.total > 0
+        );
+
+
+    /*
+    ---------------------------------------------------------
+    Belum ada setoran bulan ini.
+    ---------------------------------------------------------
+    */
+
+    if (
+        weeksWithData.length === 0
+    ) {
+
+        wasteGrowth.textContent =
+            "Belum ada setoran bulan ini";
+
+        return;
+
+    }
+
+
+    const latestWeek =
+        weeksWithData[
+            weeksWithData.length - 1
+        ];
+
+
+    /*
+    ---------------------------------------------------------
+    Cari minggu sebelumnya yang memiliki data.
+    ---------------------------------------------------------
+    */
+
+    const latestIndex =
+        weeks.findIndex(
+            week =>
+                week.week ===
+                latestWeek.week
+        );
+
+
+    let previousWeek =
+        null;
+
+
+    for (
+        let i = latestIndex - 1;
+        i >= 0;
+        i--
+    ) {
+
+        if (
+            weeks[i].total > 0
+        ) {
+
+            previousWeek =
+                weeks[i];
+
+            break;
+
+        }
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    Jika baru ada satu minggu dengan data.
+    ---------------------------------------------------------
+    */
+
+    if (!previousWeek) {
+
+        wasteGrowth.textContent =
+            `Minggu ${latestWeek.week}: ` +
+            `${formatNumber(
+                latestWeek.total
+            )} kg`;
+
+        return;
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    Hitung perubahan terhadap minggu sebelumnya.
+    ---------------------------------------------------------
+    */
+
+    const change =
+        (
+            (
+                latestWeek.total -
+                previousWeek.total
+            ) /
+            previousWeek.total
+        ) * 100;
+
+
+    const roundedChange =
+        Math.round(
+            Math.abs(change)
+        );
+
+
+    /*
+    ---------------------------------------------------------
+    TREN NAIK
+    ---------------------------------------------------------
+    */
+
+    if (change > 0) {
+
+        wasteGrowth.textContent =
+            `↑ ${roundedChange}% ` +
+            `dari Minggu ${previousWeek.week}`;
+
+        return;
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    TREN TURUN
+    ---------------------------------------------------------
+    */
+
+    if (change < 0) {
+
+        wasteGrowth.textContent =
+            `↓ ${roundedChange}% ` +
+            `dari Minggu ${previousWeek.week}`;
+
+        return;
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    STABIL
+    ---------------------------------------------------------
+    */
+
+    wasteGrowth.textContent =
+        `→ Stabil dari Minggu ${previousWeek.week}`;
+
+}
+
+
+/*
+=============================================================
 UPDATE CHART
 =============================================================
 */
 
 function updateChart() {
-
 
     const chart =
         getElement(
@@ -1066,70 +1570,38 @@ function updateChart() {
 
 
     if (!chart) {
-
         return;
-
     }
 
 
+    /*
+    ---------------------------------------------------------
+    Ambil data Minggu 1–5 bulan berjalan.
+    ---------------------------------------------------------
+    */
 
-    const transactions =
-        [...allTransactions]
-            .sort(
-                (
-                    a,
-                    b
-                ) => {
-
-                    return (
-                        getTimestampMillis(
-                            b.createdAt
-                        ) -
-                        getTimestampMillis(
-                            a.createdAt
-                        )
-                    );
-
-                }
-            )
-            .slice(
-                0,
-                5
-            )
-            .reverse();
+    const weeks =
+        getCurrentMonthWeeklyData();
 
 
-
-    if (
-        transactions.length ===
-        0
-    ) {
-
-        chart.innerHTML = `
-
-            <i style="height:10%"></i>
-            <i style="height:10%"></i>
-            <i style="height:10%"></i>
-            <i style="height:10%"></i>
-            <i style="height:10%"></i>
-
-        `;
-
-        return;
-
-    }
-
-
+    /*
+    ---------------------------------------------------------
+    Nilai masing-masing minggu.
+    ---------------------------------------------------------
+    */
 
     const values =
-        transactions.map(
-            transaction =>
-                getTransactionWeight(
-                    transaction
-                )
+        weeks.map(
+            week =>
+                week.total
         );
 
 
+    /*
+    ---------------------------------------------------------
+    Nilai maksimum digunakan untuk tinggi batang.
+    ---------------------------------------------------------
+    */
 
     const max =
         Math.max(
@@ -1138,11 +1610,26 @@ function updateChart() {
         );
 
 
+    /*
+    ---------------------------------------------------------
+    Render batang.
+    ---------------------------------------------------------
+    */
 
     chart.innerHTML =
-        values
+        weeks
             .map(
-                value => {
+                week => {
+
+                    const value =
+                        week.total;
+
+
+                    /*
+                    Batang minimal 10%
+                    supaya minggu dengan 0 kg
+                    tetap terlihat.
+                    */
 
                     const height =
                         value > 0
@@ -1151,10 +1638,31 @@ function updateChart() {
                                 (
                                     value /
                                     max
-                                ) *
-                                100
+                                ) * 100
                             )
                             : 10;
+
+
+                    const label =
+                        formatWeekLabel(
+                            week
+                        );
+
+
+                    const transactionText =
+                        week.transactionCount === 1
+                            ? "1 transaksi"
+                            : `${formatNumber(
+                                week.transactionCount
+                            )} transaksi`;
+
+
+                    const userText =
+                        week.userCount.size === 1
+                            ? "1 warga"
+                            : `${formatNumber(
+                                week.userCount.size
+                            )} warga`;
 
 
                     return `
@@ -1163,7 +1671,15 @@ function updateChart() {
                             style="
                                 height:${height}%
                             "
-                            title="${formatNumber(value)} kg"
+                            title="${escapeHTML(
+                                label
+                            )}: ${formatNumber(
+                                value
+                            )} kg | ${escapeHTML(
+                                transactionText
+                            )} | ${escapeHTML(
+                                userText
+                            )}"
                         ></i>
 
                     `;
@@ -1172,7 +1688,78 @@ function updateChart() {
             )
             .join("");
 
+
+    /*
+    ---------------------------------------------------------
+    Update insight naik/turun.
+    ---------------------------------------------------------
+    */
+
+    updateWeeklyInsight(
+        weeks
+    );
+
+
+    /*
+    ---------------------------------------------------------
+    Panel tag tetap "Data Real-time".
+    ---------------------------------------------------------
+    */
+
+    const chartPanel =
+        chart.closest(
+            ".panel"
+        );
+
+
+    const tag =
+        chartPanel?.querySelector(
+            ".panel-head .tag"
+        );
+
+
+    if (tag) {
+
+        tag.textContent =
+            "Data Real-time";
+
+    }
+
+
+    /*
+    ---------------------------------------------------------
+    Debug data mingguan.
+    Bisa dilihat melalui Console browser.
+    ---------------------------------------------------------
+    */
+
+    console.table(
+        weeks.map(
+            week => ({
+
+                Minggu:
+                    `Minggu ${week.week}`,
+
+                Periode:
+                    `${week.startDay}–${week.endDay}`,
+
+                "Total Setoran (kg)":
+                    Number(
+                        week.total.toFixed(2)
+                    ),
+
+                Transaksi:
+                    week.transactionCount,
+
+                "Warga Aktif":
+                    week.userCount.size
+
+            })
+        )
+    );
+
 }
+
 
 
 
