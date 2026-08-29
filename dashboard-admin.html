@@ -1575,9 +1575,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Ambil data Minggu 1–5 bulan berjalan.
-    ---------------------------------------------------------
+    =============================================================
+    AMBIL DATA MINGGU 1–5 BULAN BERJALAN
+    =============================================================
     */
 
     const weeks =
@@ -1585,9 +1585,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Nilai masing-masing minggu.
-    ---------------------------------------------------------
+    =============================================================
+    NILAI MASING-MASING MINGGU
+    =============================================================
     */
 
     const values =
@@ -1598,9 +1598,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Nilai maksimum digunakan untuk tinggi batang.
-    ---------------------------------------------------------
+    =============================================================
+    NILAI MAKSIMUM
+    =============================================================
     */
 
     const max =
@@ -1611,10 +1611,19 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Render batang.
-    ---------------------------------------------------------
+    =============================================================
+    RENDER CHART
+    =============================================================
+    *
+    * Setiap batang menampilkan:
+    * - nilai kg di atas batang
+    * - batang grafik
+    * - "Minggu 1", "Minggu 2", dst. di bawah batang
+    *
+    * Data tetap berasal dari Firestore dan fungsi ini
+    * tetap dipanggil melalui updateAdminDashboard().
     */
+
 
     chart.innerHTML =
         weeks
@@ -1626,9 +1635,12 @@ function updateChart() {
 
 
                     /*
-                    Batang minimal 10%
-                    supaya minggu dengan 0 kg
-                    tetap terlihat.
+                    -------------------------------------------------
+                    TINGGI BATANG
+                    -------------------------------------------------
+                    *
+                    * Nilai 0 tetap diberi tinggi minimum 10%
+                    * supaya struktur chart tetap terlihat.
                     */
 
                     const height =
@@ -1643,11 +1655,41 @@ function updateChart() {
                             : 10;
 
 
-                    const label =
-                        formatWeekLabel(
-                            week
-                        );
+                    /*
+                    -------------------------------------------------
+                    LABEL MINGGU
+                    -------------------------------------------------
+                    */
 
+                    const weekLabel =
+                        `Minggu ${week.week}`;
+
+
+                    /*
+                    -------------------------------------------------
+                    PERIODE
+                    -------------------------------------------------
+                    */
+
+                    const periodLabel =
+                        `${week.startDay}–${week.endDay}`;
+
+
+                    /*
+                    -------------------------------------------------
+                    NILAI BERAT
+                    -------------------------------------------------
+                    */
+
+                    const weightLabel =
+                        `${formatNumber(value)} kg`;
+
+
+                    /*
+                    -------------------------------------------------
+                    TRANSAKSI
+                    -------------------------------------------------
+                    */
 
                     const transactionText =
                         week.transactionCount === 1
@@ -1657,6 +1699,12 @@ function updateChart() {
                             )} transaksi`;
 
 
+                    /*
+                    -------------------------------------------------
+                    WARGA
+                    -------------------------------------------------
+                    */
+
                     const userText =
                         week.userCount.size === 1
                             ? "1 warga"
@@ -1665,22 +1713,81 @@ function updateChart() {
                             )} warga`;
 
 
+                    /*
+                    -------------------------------------------------
+                    TOOLTIP
+                    -------------------------------------------------
+                    */
+
+                    const tooltip =
+                        `${weekLabel} (${periodLabel}): ` +
+                        `${weightLabel} | ` +
+                        `${transactionText} | ` +
+                        `${userText}`;
+
+
+                    /*
+                    -------------------------------------------------
+                    BATANG CHART
+                    -------------------------------------------------
+                    *
+                    * Label kg berada di atas batang.
+                    * Label minggu berada di bawah batang.
+                    *
+                    * Semuanya dibuat di dalam elemen <i> agar
+                    * struktur CSS chart lama tetap dapat digunakan.
+                    */
+
                     return `
 
                         <i
                             style="
-                                height:${height}%
+                                height:${height}%;
+                                position:relative;
                             "
                             title="${escapeHTML(
-                                label
-                            )}: ${formatNumber(
-                                value
-                            )} kg | ${escapeHTML(
-                                transactionText
-                            )} | ${escapeHTML(
-                                userText
+                                tooltip
                             )}"
-                        ></i>
+                        >
+
+                            <span
+                                style="
+                                    position:absolute;
+                                    left:50%;
+                                    bottom:calc(100% + 6px);
+                                    transform:translateX(-50%);
+                                    white-space:nowrap;
+                                    font-size:12px;
+                                    font-weight:700;
+                                    line-height:1.2;
+                                    pointer-events:none;
+                                "
+                            >
+                                ${escapeHTML(
+                                    weightLabel
+                                )}
+                            </span>
+
+
+                            <span
+                                style="
+                                    position:absolute;
+                                    left:50%;
+                                    top:calc(100% + 7px);
+                                    transform:translateX(-50%);
+                                    white-space:nowrap;
+                                    font-size:11px;
+                                    font-weight:600;
+                                    line-height:1.2;
+                                    pointer-events:none;
+                                "
+                            >
+                                ${escapeHTML(
+                                    weekLabel
+                                )}
+                            </span>
+
+                        </i>
 
                     `;
 
@@ -1690,9 +1797,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Update insight naik/turun.
-    ---------------------------------------------------------
+    =============================================================
+    UPDATE INSIGHT NAIK / TURUN
+    =============================================================
     */
 
     updateWeeklyInsight(
@@ -1701,9 +1808,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Panel tag tetap "Data Real-time".
-    ---------------------------------------------------------
+    =============================================================
+    PANEL TAG
+    =============================================================
     */
 
     const chartPanel =
@@ -1727,10 +1834,9 @@ function updateChart() {
 
 
     /*
-    ---------------------------------------------------------
-    Debug data mingguan.
-    Bisa dilihat melalui Console browser.
-    ---------------------------------------------------------
+    =============================================================
+    DEBUG DATA MINGGUAN
+    =============================================================
     */
 
     console.table(
@@ -1759,8 +1865,6 @@ function updateChart() {
     );
 
 }
-
-
 
 
 /*
